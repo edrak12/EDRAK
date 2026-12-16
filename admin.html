@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لوحة تحكم الإدارة | مدارك</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    .admin-tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+    .tab-btn { padding: 10px 18px; border-radius: 8px; border: 1px solid var(--border); background: #fff; cursor: pointer; font-weight: 700; }
+    .tab-btn.active { background: var(--primary); color: #fff; }
+    .tab-panel { display: none; background: #fff; padding: 20px; border-radius: 12px; border: 1px solid var(--border); overflow-x: auto; }
+    .tab-panel.active { display: block; }
+    table { width: 100%; border-collapse: collapse; min-width: 600px; }
+    th, td { padding: 12px; border-bottom: 1px solid var(--border); text-align: right; font-size: 0.9rem; }
+    th { background: #f1f5f9; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 25px; }
+    .stat-card { background: #fff; padding: 20px; border-radius: 12px; border: 1px solid var(--border); }
+    .stat-card h4 { color: var(--muted); font-size: 0.9rem; }
+    .stat-card p { font-size: 1.6rem; font-weight: 800; color: var(--primary); margin-top: 5px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="nav-container">
+      <a href="index.html" class="logo">مدارك - الإدارة</a>
+      <div class="nav-actions">
+        <a href="index.html" class="btn btn-outline">عرض الموقع</a>
+        <button class="btn btn-primary" onclick="logout()">خروج</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="adminContent" style="display:none;">
+    <!-- إحصائيات سريعة -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <h4>إجمالي أرباح المنصة (المؤكدة)</h4>
+        <p id="totalPlatformProfit">0 ج.م</p>
+      </div>
+      <div class="stat-card">
+        <h4>طلبات اشتراك معلقة</h4>
+        <p id="pendingEnrollCount">0</p>
+      </div>
+      <div class="stat-card">
+        <h4>معلمين بانتظار التفعيل</h4>
+        <p id="pendingTeachersCount">0</p>
+      </div>
+    </div>
+
+    <!-- التبويبات -->
+    <div class="admin-tabs">
+      <button class="tab-btn active" onclick="switchTab('enrollmentsTab', this)">طلبات الاشتراك والدفع</button>
+      <button class="tab-btn" onclick="switchTab('teachersTab', this)">المعلمين والعمولات</button>
+      <button class="tab-btn" onclick="switchTab('coursesTab', this)">مراجعة الدورات</button>
+      <button class="tab-btn" onclick="switchTab('settingsTab', this)">إعدادات المنصة والمحفظة</button>
+    </div>
+
+    <!-- 1. تبويب طلبات الاشتراك -->
+    <div class="tab-panel active" id="enrollmentsTab">
+      <h3 style="margin-bottom:15px;">طلبات الدفع عبر المحافظ الإلكترونية</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>الطالب</th>
+            <th>الدورة</th>
+            <th>المبلغ</th>
+            <th>نصيب المنصة</th>
+            <th>رقم المحوّل</th>
+            <th>المرجع</th>
+            <th>الحالة</th>
+            <th>إجراء</th>
+          </tr>
+        </thead>
+        <tbody id="enrollmentsTable"></tbody>
+      </table>
+    </div>
+
+    <!-- 2. تبويب المعلمين -->
+    <div class="tab-panel" id="teachersTab">
+      <h3 style="margin-bottom:15px;">إدارة المعلمين ونسب العمولة</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>اسم المعلم</th>
+            <th>الهاتف</th>
+            <th>الحالة</th>
+            <th>نسبة عمولة المنصة (%)</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody id="teachersTable"></tbody>
+      </table>
+    </div>
+
+    <!-- 3. تبويب الدورات -->
+    <div class="tab-panel" id="coursesTab">
+      <h3 style="margin-bottom:15px;">اعتماد الدورات المنشورة</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>عنوان الدورة</th>
+            <th>المعلم</th>
+            <th>المرحلة / الصف</th>
+            <th>السعر</th>
+            <th>الحالة</th>
+            <th>إجراء</th>
+          </tr>
+        </thead>
+        <tbody id="adminCoursesTable"></tbody>
+      </table>
+    </div>
+
+    <!-- 4. تبويب الإعدادات -->
+    <div class="tab-panel" id="settingsTab">
+      <h3 style="margin-bottom:15px;">تعديل بيانات المنصة والدفع</h3>
+      <form id="settingsForm" style="max-width:500px;">
+        <div class="form-group">
+          <label>اسم المنصة</label>
+          <input type="text" id="setSiteName" required>
+        </div>
+        <div class="form-group">
+          <label>أرقام المحافظ الإلكترونية لاستقبال الدفع</label>
+          <input type="text" id="setWalletNumbers" required>
+        </div>
+        <div class="form-group">
+          <label>نص شريط الإعلانات العلوي</label>
+          <input type="text" id="setAnnouncement" required>
+        </div>
+        <button type="submit" class="btn btn-primary">حفظ التعديلات</button>
+      </form>
+    </div>
+  </main>
+
+  <script src="config.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (!session) { location.href = 'index.html'; return; }
+
+      const { data: profile } = await supabaseClient
+        .from('profiles')
+        .select('role')
+        .eq('id', session.user.id)
+        .single();
+
+      if (!profile || profile.role !== 'admin') {
+        alert('غير مصرح لك بدخول هذه الصفحة');
+        location.href = 'index.html';
+        return;
+      }
+
+      document.getElementById('adminContent').style.display = 'block';
+      loadAllAdminData();
+    });
+
+    async function loadAllAdminData() {
+      await loadAdminEnrollments();
+      await loadAdminTeachers();
+      await loadAdminCourses();
+      await loadAdminSettings();
+    }
+
+    async function loadAdminEnrollments() {
+      const { data } = await supabaseClient
+        .from('enrollments')
+        .select('*, profiles(full_name), courses(title)')
+        .order('created_at', { ascending: false });
+
+      let totalProfit = 0;
+      let pendingCount = 0;
+
+      const tbody = document.getElementById('enrollmentsTable');
+      tbody.innerHTML = (data || []).map(e => {
+        if (e.status === 'approved') totalProfit += parseFloat(e.platform_fee);
+        if (e.status === 'pending') pendingCount++;
+
+        return `
+          <tr>
+            <td>${e.profiles?.full_name || '-'}</td>
+            <td>${e.courses?.title || '-'}</td>
+            <td>${e.amount_paid} ج.م</td>
+            <td style="color:var(--success); font-weight:700;">${e.platform_fee} ج.م</td>
+            <td>${e.payment_phone}</td>
+            <td>${e.transaction_ref || '-'}</td>
+            <td>${e.status === 'approved' ? 'مفعل' : e.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}</td>
+            <td>
+              ${e.status === 'pending' ? `
+                <button class="btn btn-primary" style="padding:5px 10px;" onclick="updateEnrollment('${e.id}', 'approved')">تفعيل</button>
+                <button class="btn btn-outline" style="padding:5px 10px; border-color:var(--danger); color:var(--danger);" onclick="updateEnrollment('${e.id}', 'rejected')">رفض</button>
+              ` : '-'}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('totalPlatformProfit').textContent = totalProfit + ' ج.م';
+      document.getElementById('pendingEnrollCount').textContent = pendingCount;
+    }
+
+    async function updateEnrollment(id, status) {
+      await supabaseClient.from('enrollments').update({ status }).eq('id', id);
+      loadAdminEnrollments();
+    }
+
+    async function loadAdminTeachers() {
+      const { data } = await supabaseClient
+        .from('profiles')
+        .select('*')
+        .eq('role', 'teacher')
+        .order('created_at', { ascending: false });
+
+      let pendingTeachers = 0;
+      const tbody = document.getElementById('teachersTable');
+      tbody.innerHTML = (data || []).map(t => {
+        if (!t.is_approved) pendingTeachers++;
+        return `
+          <tr>
+            <td>${t.full_name}</td>
+            <td>${t.phone || '-'}</td>
+            <td>${t.is_approved ? 'معتمد' : 'بانتظار الموافقة'}</td>
+            <td>
+              <input type="number" value="${t.commission_rate}" id="rate_${t.id}" style="width:70px; padding:5px;"> %
+              <button class="btn btn-outline" style="padding:4px 8px;" onclick="updateRate('${t.id}')">حفظ</button>
+            </td>
+            <td>
+              <button class="btn btn-primary" style="padding:5px 10px;" onclick="toggleTeacher('${t.id}', ${!t.is_approved})">
+                ${t.is_approved ? 'إيقاف' : 'اعتماد المعلم'}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('pendingTeachersCount').textContent = pendingTeachers;
+    }
+
+    async function toggleTeacher(id, status) {
+      await supabaseClient.from('profiles').update({ is_approved: status }).eq('id', id);
+      loadAdminTeachers();
+    }
+
+    async function updateRate(id) {
+      const rate = document.getElementById('rate_' + id).value;
+      await supabaseClient.from('profiles').update({ commission_rate: rate }).eq('id', id);
+      alert('تم تحديث نسبة العمولة بنجاح');
+    }
+
+    async function loadAdminCourses() {
+      const { data } = await supabaseClient
+        .from('courses')
+        .select('*, profiles(full_name)')
+        .order('created_at', { ascending: false });
+
+      const tbody = document.getElementById('adminCoursesTable');
+      tbody.innerHTML = (data || []).map(c => `
+        <tr>
+          <td>${c.title}</td>
+          <td>${c.profiles?.full_name || '-'}</td>
+          <td>${c.stage} - ${c.grade}</td>
+          <td>${c.price} ج.م</td>
+          <td>${c.is_approved ? 'منشور' : 'معلق'}</td>
+          <td>
+            <button class="btn btn-primary" style="padding:5px 10px;" onclick="toggleCourse('${c.id}', ${!c.is_approved})">
+              ${c.is_approved ? 'إخفاء' : 'نشر الدورة'}
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function toggleCourse(id, status) {
+      await supabaseClient.from('courses').update({ is_approved: status }).eq('id', id);
+      loadAdminCourses();
+    }
+
+    async function loadAdminSettings() {
+      const { data } = await supabaseClient.from('site_settings').select('*').eq('id', 1).single();
+      if (data) {
+        document.getElementById('setSiteName').value = data.site_name;
+        document.getElementById('setWalletNumbers').value = data.wallet_numbers;
+        document.getElementById('setAnnouncement').value = data.announcement_bar;
+      }
+    }
+
+    document.getElementById('settingsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await supabaseClient.from('site_settings').update({
+        site_name: document.getElementById('setSiteName').value,
+        wallet_numbers: document.getElementById('setWalletNumbers').value,
+        announcement_bar: document.getElementById('setAnnouncement').value
+      }).eq('id', 1);
+      alert('تم حفظ إعدادات المنصة بنجاح!');
+    });
+
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    async function logout() {
+      await supabaseClient.auth.signOut();
+      location.href = 'index.html';
+    }
+  </script>
+</body>
+</html>
