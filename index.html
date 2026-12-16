@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>منصة مدارك التعليمية | من الابتدائي للثانوي</title>
+  <meta name="description" content="منصة مدارك التعليمية لشرح المناهج الدراسية للمراحل الابتدائية والإعدادية والثانوية مع نخبة من المعلمين.">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+  <!-- شريط الإعلانات القابل للتعديل من لوحة الأدمن -->
+  <div class="top-bar" id="announcementBar">أهلاً بكم في منصة مدارك التعليمية</div>
+
+  <!-- الهيدر -->
+  <header>
+    <div class="nav-container">
+      <a href="index.html" class="logo" id="siteLogo">مدارك</a>
+      <div class="nav-actions" id="navActions">
+        <button class="btn btn-outline" onclick="openModal('loginModal')">تسجيل الدخول</button>
+        <button class="btn btn-primary" onclick="openModal('registerModal')">حساب جديد</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- القسم الرئيسي -->
+  <section class="hero">
+    <h1>رحلتك نحو التفوق الدراسي تبدأ من هنا</h1>
+    <p>دروس مبسطة، متابعة مستمرة، وشرح شامل لجميع المواد من المرحلة الابتدائية وحتى الثانوية العامة.</p>
+    <a href="#coursesSection" class="btn btn-primary" style="background: var(--accent); color: #000;">تصفح المواد والدورات</a>
+  </section>
+
+  <!-- قسم الدورات -->
+  <main class="container" id="coursesSection">
+    <h2 class="section-title">الدورات المتاحة حالياً</h2>
+    
+    <div class="filters">
+      <button class="filter-btn active" onclick="filterCourses('all', this)">الكل</button>
+      <button class="filter-btn" onclick="filterCourses('ابتدائي', this)">المرحلة الابتدائية</button>
+      <button class="filter-btn" onclick="filterCourses('إعدادي', this)">المرحلة الإعدادية</button>
+      <button class="filter-btn" onclick="filterCourses('ثانوي', this)">المرحلة الثانوية</button>
+    </div>
+
+    <div class="courses-grid" id="coursesGrid">
+      <p>جاري تحميل الدورات...</p>
+    </div>
+  </main>
+
+  <!-- نافذة تسجيل الدخول -->
+  <div class="modal" id="loginModal">
+    <div class="modal-content">
+      <button class="close-modal" onclick="closeModal('loginModal')">&times;</button>
+      <h3 style="margin-bottom: 15px;">تسجيل الدخول إلى مدارك</h3>
+      <div class="alert alert-error" id="loginError"></div>
+      <form id="loginForm">
+        <div class="form-group">
+          <label>البريد الإلكتروني</label>
+          <input type="email" id="loginEmail" required placeholder="example@mail.com">
+        </div>
+        <div class="form-group">
+          <label>كلمة المرور</label>
+          <input type="password" id="loginPassword" required placeholder="********">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">دخول</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- نافذة إنشاء حساب جديد (طالب أو معلم) -->
+  <div class="modal" id="registerModal">
+    <div class="modal-content">
+      <button class="close-modal" onclick="closeModal('registerModal')">&times;</button>
+      <h3 style="margin-bottom: 15px;">إنشاء حساب جديد</h3>
+      <div class="alert alert-error" id="regError"></div>
+      <div class="alert alert-success" id="regSuccess"></div>
+      <form id="registerForm">
+        <div class="form-group">
+          <label>نوع الحساب</label>
+          <select id="regRole">
+            <option value="student">طالب (للاشتراك في الدورات)</option>
+            <option value="teacher">معلم (لتقديم دورات وشروحات)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>الاسم بالكامل</label>
+          <input type="text" id="regName" required placeholder="الاسم ثلاثي">
+        </div>
+        <div class="form-group">
+          <label>رقم الهاتف (واتساب / محفظة)</label>
+          <input type="tel" id="regPhone" required placeholder="010XXXXXXXX">
+        </div>
+        <div class="form-group">
+          <label>البريد الإلكتروني</label>
+          <input type="email" id="regEmail" required placeholder="example@mail.com">
+        </div>
+        <div class="form-group">
+          <label>كلمة المرور</label>
+          <input type="password" id="regPassword" required minlength="6" placeholder="6 أحرف على الأقل">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">تسجيل الحساب</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- نافذة الاشتراك بالمحفظة الإلكترونية -->
+  <div class="modal" id="enrollModal">
+    <div class="modal-content">
+      <button class="close-modal" onclick="closeModal('enrollModal')">&times;</button>
+      <h3 style="margin-bottom: 10px;">الاشتراك في الدورة</h3>
+      <p id="enrollCourseTitle" style="font-weight: 700; color: var(--primary); margin-bottom: 10px;"></p>
+      <div style="background: #f1f5f9; padding: 12px; border-radius: 8px; margin-bottom: 15px; font-size: 0.9rem;">
+        <p><strong>خطوات الدفع:</strong></p>
+        <p>1. حوّل مبلغ <span id="enrollPrice" style="font-weight: 800; color: var(--success);"></span> جنيه إلى رقم المحفظة التالي:</p>
+        <p id="walletInfo" style="font-weight: 800; color: var(--secondary); margin: 5px 0;"></p>
+        <p>2. أدخل رقم المحفظة التي حولت منها ورقم العملية بالأسفل.</p>
+      </div>
+      <div class="alert alert-error" id="enrollError"></div>
+      <div class="alert alert-success" id="enrollSuccess"></div>
+      <form id="enrollForm">
+        <input type="hidden" id="enrollCourseId">
+        <input type="hidden" id="enrollTeacherId">
+        <input type="hidden" id="enrollAmount">
+        <div class="form-group">
+          <label>رقم الهاتف المُحوَّل منه</label>
+          <input type="tel" id="paymentPhone" required placeholder="010XXXXXXXX">
+        </div>
+        <div class="form-group">
+          <label>رقم مرجع العملية (Transaction ID)</label>
+          <input type="text" id="transactionRef" required placeholder="مثال: 123456789">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">إرسال طلب التفعيل</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
